@@ -41,7 +41,7 @@
                 "chat-messages",
                 "items"
               ],
-              "description": "Request shape for media inputs. content-parts (default): llama.cpp / OpenRouter {content:[...]} objects in a batched input array. chat-messages: vLLM, one {messages:[{role:'user',content:[...]}]} request per media input. items: oMLX, batched {items:[{text,image,audio}]} objects; one image and one audio per input."
+              "description": "Request shape for media inputs. content-parts (default): llama.cpp / OpenRouter {content:[...]} objects in a batched input array. chat-messages: vLLM, one {messages:[{role:'user',content:[...]}]} request per media input. items: oMLX, batched {items:[{text,image,audio}]} objects; at most one image and one audio per input."
             },
             "preset": {
               "enum": [

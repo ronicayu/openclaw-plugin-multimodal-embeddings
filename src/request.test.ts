@@ -251,9 +251,9 @@ describe("buildOmlxItem", () => {
   });
 
   it("throws for more than one image or audio", () => {
-    expect(() => buildOmlxItem(imageInput(), "document", model(), [...png, ...png])).toThrow(/^multimodal-embeddings: oMLX takes one image and one audio per input/);
+    expect(() => buildOmlxItem(imageInput(), "document", model(), [...png, ...png])).toThrow(/^multimodal-embeddings: oMLX takes at most one image and one audio per input/);
     const wav = { mimeType: "audio/wav", data: "AA==" };
-    expect(() => buildOmlxItem(imageInput(), "document", model(), [wav, wav])).toThrow(/oMLX takes one image and one audio/);
+    expect(() => buildOmlxItem(imageInput(), "document", model(), [wav, wav])).toThrow(/oMLX takes at most one image and one audio/);
   });
 
   it("throws for an unsupported media type", () => {

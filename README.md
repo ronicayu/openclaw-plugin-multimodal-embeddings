@@ -112,7 +112,7 @@ Set these under `plugins.entries["multimodal-embeddings"].config`.
 | --- | --- | --- | --- |
 | `models` | object | none | Per-model settings, keyed by the model id sent to the server. Use `"*"` as a fallback for models without their own entry. An exact entry is not merged with `"*"`. |
 | `models.<id>.modalities` | array of `"image"`, `"audio"` | `[]` | Media this model can embed in the same space as text. Omit for a text-only model. |
-| `models.<id>.mediaFormat` | `"content-parts"` \| `"chat-messages"` \| `"items"` | `"content-parts"` | Request shape for media. `content-parts`: llama.cpp / OpenRouter `{content:[...]}` objects in a batched `input` array. `chat-messages`: vLLM, one `{messages:[{role:"user",content:[...]}]}` request per media input; text stays batched. `items`: oMLX, batched `{items:[{text,image,audio}]}` objects; one image and one audio per input. |
+| `models.<id>.mediaFormat` | `"content-parts"` \| `"chat-messages"` \| `"items"` | `"content-parts"` | Request shape for media. `content-parts`: llama.cpp / OpenRouter `{content:[...]}` objects in a batched `input` array. `chat-messages`: vLLM, one `{messages:[{role:"user",content:[...]}]}` request per media input; text stays batched. `items`: oMLX, batched `{items:[{text,image,audio}]}` objects; at most one image and one audio per input. |
 | `models.<id>.preset` | `"none"`, `"embeddinggemma"` | `embeddinggemma` if the model id contains "embeddinggemma" (any case), else `none` | Built-in prompt prefixes. |
 | `models.<id>.queryPrefix` | string | from preset | Overrides the preset's query prefix. |
 | `models.<id>.documentPrefix` | string | from preset | Overrides the preset's document prefix. |

@@ -101,7 +101,7 @@ export function buildOmlxItem(input: EmbeddingInput, role: Role, model: ModelSet
     const kind = mime.startsWith("image/") ? "image" : AUDIO_FORMATS[mime] ? "audio" : undefined;
     if (!kind) throw new Error(`multimodal-embeddings: unsupported media type ${m.mimeType} after conversion`);
     if (item[kind] !== undefined) {
-      throw new Error(`multimodal-embeddings: oMLX takes one image and one audio per input, got more than one ${kind}`);
+      throw new Error(`multimodal-embeddings: oMLX takes at most one image and one audio per input, got more than one ${kind}`);
     }
     item[kind] = `data:${mime};base64,${m.data}`;
   }
