@@ -47,6 +47,15 @@ export function modalityOf(mimeType: string): "image" | "audio" | undefined {
   return undefined;
 }
 
+const rolePrefix = (role: Role, model: ModelSettings) => (role === "query" ? model.queryPrefix : model.documentPrefix);
+
+/** The prefixed label sent with media, or undefined when it is omitted or empty. */
+function mediaLabelText(input: EmbeddingInput, role: Role, model: ModelSettings): string | undefined {
+  if (model.mediaLabel !== "include") return undefined;
+  const label = inputText(input).trim();
+  return label ? rolePrefix(role, model) + label : undefined;
+}
+
 /**
  * Build one request input. Text gets the role's prefix; media becomes llama.cpp /
  * OpenRouter content parts. `media` must hold the input's inline-data parts in order,
@@ -58,14 +67,12 @@ export function buildRequestInput(
   model: ModelSettings,
   media: PreparedMedia[],
 ): RequestInput {
-  const prefix = role === "query" ? model.queryPrefix : model.documentPrefix;
+  const prefix = rolePrefix(role, model);
   if (media.length === 0) return prefix + inputText(input);
 
   const content: ContentPart[] = [];
-  if (model.mediaLabel === "include") {
-    const label = inputText(input).trim();
-    if (label) content.push({ type: "text", text: prefix + label });
-  }
+  const label = mediaLabelText(input, role, model);
+  if (label) content.push({ type: "text", text: label });
   for (const m of media) {
     const mime = m.mimeType.toLowerCase();
     if (mime.startsWith("image/")) {
@@ -77,6 +84,45 @@ export function buildRequestInput(
     }
   }
   return { content };
+}
+
+/** One oMLX `items` entry: any of text, one image and one audio, all strings. */
+export type OmlxItem = { text?: string; image?: string; audio?: string };
+
+/** Build one oMLX item. `media` must hold the input's inline-data parts in order, already converted. */
+export function buildOmlxItem(input: EmbeddingInput, role: Role, model: ModelSettings, media: PreparedMedia[]): OmlxItem {
+  if (media.length === 0) return { text: rolePrefix(role, model) + inputText(input) };
+
+  const item: OmlxItem = {};
+  const label = mediaLabelText(input, role, model);
+  if (label) item.text = label;
+  for (const m of media) {
+    const mime = m.mimeType.toLowerCase();
+    const kind = mime.startsWith("image/") ? "image" : AUDIO_FORMATS[mime] ? "audio" : undefined;
+    if (!kind) throw new Error(`multimodal-embeddings: unsupported media type ${m.mimeType} after conversion`);
+    if (item[kind] !== undefined) {
+      throw new Error(`multimodal-embeddings: oMLX takes at most one image and one audio per input, got more than one ${kind}`);
+    }
+    item[kind] = `data:${mime};base64,${m.data}`;
+  }
+  return item;
+}
+
+/**
+ * Body for one slice of inputs. With the items format, a slice that holds media goes out as
+ * one batched `items` request; a text-only slice keeps the plain `input` form.
+ */
+export function embeddingsBody(
+  modelId: string,
+  inputs: EmbeddingInput[],
+  role: Role,
+  model: ModelSettings,
+  media: PreparedMedia[][],
+): { model: string; input: RequestInput[] } | { model: string; items: OmlxItem[] } {
+  if (model.mediaFormat === "items" && media.some((m) => m.length > 0)) {
+    return { model: modelId, items: inputs.map((input, i) => buildOmlxItem(input, role, model, media[i])) };
+  }
+  return { model: modelId, input: inputs.map((input, i) => buildRequestInput(input, role, model, media[i])) };
 }
 
 /**

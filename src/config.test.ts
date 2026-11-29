@@ -154,6 +154,7 @@ describe("resolveModelSettings", () => {
 
   it("accepts chat-messages as mediaFormat and defaults to content-parts", () => {
     expect(resolveModelSettings(s({ m: { mediaFormat: "chat-messages" } }), "m").mediaFormat).toBe("chat-messages");
+    expect(resolveModelSettings(s({ m: { mediaFormat: "items" } }), "m").mediaFormat).toBe("items");
     expect(resolveModelSettings(s({ m: { mediaFormat: "other" } }), "m").mediaFormat).toBe("content-parts");
     expect(resolveModelSettings(s({ m: {} }), "m").mediaFormat).toBe("content-parts");
   });

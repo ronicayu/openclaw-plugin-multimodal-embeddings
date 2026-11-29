@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelSettings } from "./config.js";
-import { buildRequestInput, checkVectors, inputText, isNativeMedia, mediaParts, modalityOf, type EmbeddingInput, planRequests, chatMessagesBody } from "./request.js";
+import { buildRequestInput, checkVectors, inputText, isNativeMedia, mediaParts, modalityOf, type EmbeddingInput, planRequests, chatMessagesBody, buildOmlxItem, embeddingsBody } from "./request.js";
 
 const model = (over: Partial<ModelSettings> = {}): ModelSettings => ({
   modalities: ["image", "audio"],
@@ -208,5 +208,79 @@ describe("chat-messages format (vLLM)", () => {
 
   it("wraps a plain string as a text part", () => {
     expect(chatMessagesBody("m", "hello")).toEqual({ model: "m", messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }] });
+  });
+});
+
+describe("buildOmlxItem", () => {
+  const png = [{ mimeType: "image/png", data: "QUJD" }];
+
+  it("sends prefixed text for text-only input by role", () => {
+    expect(buildOmlxItem("hi", "query", model(), [])).toEqual({ text: "Q: hi" });
+    expect(buildOmlxItem({ text: "hi" }, "document", model(), [])).toEqual({ text: "D: hi" });
+  });
+
+  it("sends the prefixed, trimmed label and the image when mediaLabel is include", () => {
+    expect(buildOmlxItem(imageInput("  Image file: a.png \n"), "document", model(), png)).toEqual({
+      text: "D: Image file: a.png",
+      image: "data:image/png;base64,QUJD",
+    });
+  });
+
+  it("sends the image alone when mediaLabel is omit", () => {
+    expect(buildOmlxItem(imageInput(), "document", model({ mediaLabel: "omit" }), png)).toEqual({
+      image: "data:image/png;base64,QUJD",
+    });
+  });
+
+  it("sends the image alone when the label is empty", () => {
+    expect(buildOmlxItem(imageInput("  "), "document", model(), png)).toEqual({ image: "data:image/png;base64,QUJD" });
+  });
+
+  it("builds an audio data URI from the lower-cased mime type", () => {
+    expect(buildOmlxItem(imageInput(), "document", model({ mediaLabel: "omit" }), [{ mimeType: "Audio/WAV", data: "UklGRg==" }])).toEqual({
+      audio: "data:audio/wav;base64,UklGRg==",
+    });
+  });
+
+  it("puts one image and one audio in the same item", () => {
+    const media = [...png, { mimeType: "audio/mpeg", data: "SUQz" }];
+    expect(buildOmlxItem(imageInput(), "document", model({ mediaLabel: "omit" }), media)).toEqual({
+      image: "data:image/png;base64,QUJD",
+      audio: "data:audio/mpeg;base64,SUQz",
+    });
+  });
+
+  it("throws for more than one image or audio", () => {
+    expect(() => buildOmlxItem(imageInput(), "document", model(), [...png, ...png])).toThrow(/^multimodal-embeddings: oMLX takes at most one image and one audio per input/);
+    const wav = { mimeType: "audio/wav", data: "AA==" };
+    expect(() => buildOmlxItem(imageInput(), "document", model(), [wav, wav])).toThrow(/oMLX takes at most one image and one audio/);
+  });
+
+  it("throws for an unsupported media type", () => {
+    expect(() => buildOmlxItem(imageInput(), "document", model(), [{ mimeType: "video/mp4", data: "AA==" }])).toThrow(/unsupported media type video\/mp4/);
+  });
+});
+
+describe("embeddingsBody", () => {
+  const items = model({ mediaFormat: "items" });
+
+  it("keeps the plain input form for an all-text slice", () => {
+    expect(embeddingsBody("m", ["a", { text: "b" }], "document", items, [[], []])).toEqual({ model: "m", input: ["D: a", "D: b"] });
+  });
+
+  it("sends one item per input in order when a slice holds media", () => {
+    const body = embeddingsBody("m", ["a", imageInput(), "c"], "document", items, [[], [{ mimeType: "image/png", data: "QUJD" }], []]);
+    expect(body).toEqual({
+      model: "m",
+      items: [{ text: "D: a" }, { text: "D: Image file: a.png", image: "data:image/png;base64,QUJD" }, { text: "D: c" }],
+    });
+  });
+
+  it("uses the input form with content parts for other formats", () => {
+    const body = embeddingsBody("m", [imageInput()], "document", model(), [[{ mimeType: "image/png", data: "QUJD" }]]);
+    expect(body).toEqual({
+      model: "m",
+      input: [{ content: [{ type: "text", text: "D: Image file: a.png" }, { type: "image_url", image_url: { url: "data:image/png;base64,QUJD" } }] }],
+    });
   });
 });
