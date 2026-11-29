@@ -1,6 +1,6 @@
 {
   "name": "openclaw-plugin-multimodal-embeddings",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "OpenClaw memory embedding provider for OpenAI-compatible endpoints, with image and audio support for multimodal models.",
   "repository": {
     "type": "git",

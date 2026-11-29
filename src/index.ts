@@ -8,7 +8,7 @@ import {
 import { parsePluginSettings, resolveModelSettings, type PluginSettings } from "./config.js";
 import { prepareMedia } from "./media.js";
 import { createMediaSearchTool, TOOL_NAME } from "./media-search.js";
-import { buildRequestInput, chatMessagesBody, checkVectors, mediaParts, planRequests, type EmbeddingInput, type Role } from "./request.js";
+import { chatMessagesBody, embeddingsBody, checkVectors, mediaParts, planRequests, type EmbeddingInput, type Role } from "./request.js";
 
 const PLUGIN_ID = "multimodal-embeddings";
 const PROVIDER_ID = "multimodal-embeddings";
@@ -36,12 +36,10 @@ function createProvider(settings: PluginSettings) {
       const out: number[][] = [];
       for (let i = 0; i < inputs.length; i += settings.batchSize) {
         const slice = inputs.slice(i, i + settings.batchSize);
-        const body = await Promise.all(
-          slice.map(async (input) => {
-            const media = await Promise.all(mediaParts(input).map((part) => prepareMedia(part, settings)));
-            return buildRequestInput(input, role, modelSettings, media);
-          }),
+        const media = await Promise.all(
+          slice.map((input) => Promise.all(mediaParts(input).map((part) => prepareMedia(part, settings)))),
         );
+        const built = embeddingsBody(client.model, slice, role, modelSettings, media);
         const post = (requestBody: { model: string } & Record<string, unknown>) =>
           fetchRemoteEmbeddingVectors({
             url,
@@ -51,8 +49,13 @@ function createProvider(settings: PluginSettings) {
             body: requestBody as { model: string; input: unknown[] },
             errorPrefix: `${PROVIDER_ID} embeddings`,
           });
-        const plan = planRequests(slice, modelSettings.mediaFormat);
         const vectors: number[][] = new Array(slice.length);
+        if ("items" in built) {
+          out.push(...checkVectors(await post(built), slice.length, modelSettings.dimensions));
+          continue;
+        }
+        const body = built.input;
+        const plan = planRequests(slice, modelSettings.mediaFormat);
         if (plan.batched.length > 0) {
           const batch = await post({ model: client.model, input: plan.batched.map((j) => body[j]) });
           checkVectors(batch, plan.batched.length).forEach((v, k) => (vectors[plan.batched[k]] = v));

@@ -2,7 +2,7 @@
   "id": "multimodal-embeddings",
   "name": "Multimodal Embeddings (OpenAI-compatible)",
   "description": "Memory embedding provider for any OpenAI-compatible /v1/embeddings server, with image and audio indexing for models that support it (e.g. EmbeddingGemma 2 on llama.cpp).",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "activation": {
     "onStartup": true
   },
@@ -38,9 +38,10 @@
             "mediaFormat": {
               "enum": [
                 "content-parts",
-                "chat-messages"
+                "chat-messages",
+                "items"
               ],
-              "description": "Request shape for media inputs. content-parts (default): llama.cpp / OpenRouter {content:[...]} objects in a batched input array. chat-messages: vLLM, one {messages:[{role:'user',content:[...]}]} request per media input."
+              "description": "Request shape for media inputs. content-parts (default): llama.cpp / OpenRouter {content:[...]} objects in a batched input array. chat-messages: vLLM, one {messages:[{role:'user',content:[...]}]} request per media input. items: oMLX, batched {items:[{text,image,audio}]} objects; one image and one audio per input."
             },
             "preset": {
               "enum": [

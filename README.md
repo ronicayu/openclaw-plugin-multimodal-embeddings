@@ -75,6 +75,31 @@ Example (JSON5):
 }
 ```
 
+For oMLX, point `baseUrl` at the oMLX server and use the `items` format:
+
+```json5
+{
+  memory: {
+    search: {
+      provider: "multimodal-embeddings",
+      model: "embeddinggemma-2",
+      remote: { baseUrl: "http://127.0.0.1:8000/v1", apiKey: "none" },
+    },
+  },
+  plugins: {
+    entries: {
+      "multimodal-embeddings": {
+        config: {
+          models: {
+            "embeddinggemma-2": { modalities: ["image"], mediaFormat: "items", dimensions: 768 },
+          },
+        },
+      },
+    },
+  },
+}
+```
+
 `memory.search.model` must be set. If `remote.baseUrl` is omitted, the plugin uses `http://127.0.0.1:8080/v1`.
 
 The plugin only reports multimodal support for a model whose entry lists `modalities`. Without that, `memory.search.multimodal` is rejected for the model. A model with no entry is treated as text-only.
@@ -87,7 +112,7 @@ Set these under `plugins.entries["multimodal-embeddings"].config`.
 | --- | --- | --- | --- |
 | `models` | object | none | Per-model settings, keyed by the model id sent to the server. Use `"*"` as a fallback for models without their own entry. An exact entry is not merged with `"*"`. |
 | `models.<id>.modalities` | array of `"image"`, `"audio"` | `[]` | Media this model can embed in the same space as text. Omit for a text-only model. |
-| `models.<id>.mediaFormat` | `"content-parts"` \| `"chat-messages"` | `"content-parts"` | Request shape for media. `content-parts`: llama.cpp / OpenRouter `{content:[...]}` objects in a batched `input` array. `chat-messages`: vLLM, one `{messages:[{role:"user",content:[...]}]}` request per media input; text stays batched. |
+| `models.<id>.mediaFormat` | `"content-parts"` \| `"chat-messages"` \| `"items"` | `"content-parts"` | Request shape for media. `content-parts`: llama.cpp / OpenRouter `{content:[...]}` objects in a batched `input` array. `chat-messages`: vLLM, one `{messages:[{role:"user",content:[...]}]}` request per media input; text stays batched. `items`: oMLX, batched `{items:[{text,image,audio}]}` objects; one image and one audio per input. |
 | `models.<id>.preset` | `"none"`, `"embeddinggemma"` | `embeddinggemma` if the model id contains "embeddinggemma" (any case), else `none` | Built-in prompt prefixes. |
 | `models.<id>.queryPrefix` | string | from preset | Overrides the preset's query prefix. |
 | `models.<id>.documentPrefix` | string | from preset | Overrides the preset's document prefix. |
@@ -148,6 +173,7 @@ Notes:
 - Other servers:
   - **Ollama 0.40.0** (`/v1/embeddings`): text works (embeddinggemma, qwen3-embedding:0.6b, nomic-embed-text and bge-m3 gave the same results as on llama.cpp). Media does not: the endpoint rejects content parts ("input.content must be a string"), and Ollama's `embeddinggemma-2` builds run only on its MLX engine, so they do not load on Linux/NVIDIA at all.
   - **vLLM 0.31.0** (`/v1/embeddings`, `--runner pooling`) with Qwen3-VL-Embedding-2B: 8/8 text and 9/9 images with `mediaFormat: "chat-messages"` (vLLM rejects content parts in `input`; it takes one media item per request in a chat-style `messages` field). On a 6 GB card vLLM needed `--enforce-eager`, `--limit-mm-per-prompt '{"image":1,"video":0}'` and `--mm-processor-kwargs '{"max_pixels":802816}'` to start.
+  - **oMLX 0.7.3** with `embeddinggemma-2` needs `mediaFormat: "items"`. Audio needs `embedding_audio_enabled` in that model's oMLX settings. oMLX cannot embed video.
   - LM Studio and OpenRouter were not tested.
 - Only EmbeddingGemma 2 was also tested end to end through OpenClaw memory indexing and `multimodal_media_search`.
 
